@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dual Process Tank Simulation (EQ1 & EQ2)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background-color: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      position: relative;
+    }
+
+    .dashboard {
+      width: 100%;
+      max-width: 1850px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .panel {
+      background: #ffffff;
+      padding: 18px;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .panel-title {
+      color: #1e293b;
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-align: center;
+      border-bottom: 2px solid #f1f5f9;
+      padding-bottom: 8px;
+    }
+
+    /* Mode Selector Control */
+    .mode-selector {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: #f8fafc;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+    }
+
+    .mode-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+    }
+
+    .mode-option input {
+      cursor: pointer;
+    }
+
+    /* Center Dual Tank Display */
+    .tank-section {
+      flex: 2.2;
+      align-items: center;
+      padding: 20px 30px;
+      position: relative;
+    }
+
+    .tanks-wrapper {
+      display: flex;
+      gap: 60px;
+      align-items: center;
+      position: relative;
+      margin-top: 60px;
+      margin-bottom: 60px;
+    }
+
+    .tank-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    .tank-title-overlay {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #334155;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      z-index: 10;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .tank-container {
+      position: relative;
+      width: 210px;
+      height: 520px;
+      background-color: #e2e8f0;
+      border: 5px solid #334155;
+      border-radius: 16px;
+      overflow: visible;
+      box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    /* PIPING SYSTEM */
+    .manifold-svg {
+      position: absolute;
+      width: 100%;
+      height: calc(100% + 140px);
+      top: -70px;
+      left: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .pipe-line {
+      stroke: #94a3b8;
+      stroke-width: 18;
+      fill: none;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+
+    .pipe-border {
+      stroke: #334155;
+      stroke-width: 24;
+      fill: none;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+
+    .stream-line {
+      stroke: #38bdf8;
+      stroke-width: 12;
+      fill: none;
+      stroke-dasharray: 12 12;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .stream-line.flowing {
+      opacity: 1;
+      animation: pipeFlow 0.8s linear infinite;
+    }
+
+    @keyframes pipeFlow {
+      0% { stroke-dashoffset: 24; }
+      100% { stroke-dashoffset: 0; }
+    }
+
+    /* VALVES */
+    .valve-container {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .valve-top { top: -52px; }
+    .valve-bottom { bottom: -25px; }
+
+    .valve-body {
+      width: 34px;
+      height: 20px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .valve-shape {
+      width: 100%;
+      height: 100%;
+      clip-path: polygon(0 0, 100% 100%, 100% 0, 0 100%);
+      transition: background-color 0.3s ease, transform 0.4s ease;
+    }
+
+    .valve-shape.closed {
+      background-color: #ef4444;
+      transform: rotate(0deg);
+    }
+
+    .valve-shape.open {
+      background-color: #22c55e;
+      transform: rotate(90deg);
+    }
+
+    .valve-label {
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: #1e293b;
+      background: #ffffff;
+      padding: 1px 4px;
+      border-radius: 4px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      user-select: none;
+    }
+
+    .valve-status {
+      font-size: 0.6rem;
+      font-weight: 700;
+      transition: color 0.3s ease;
+    }
+
+    .valve-status.open { color: #16a34a; }
+    .valve-status.closed { color: #dc2626; }
+
+    /* Water Graphics */
+    .water-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 50%;
+      border-radius: 0 0 10px 10px;
+      transition: height 0.1s linear, background 0.2s ease-in-out;
+    }
+
+    .water-fill.status-normal  { background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%); }
+    .water-fill.status-warning { background: linear-gradient(180deg, #fde047 0%, #eab308 100%); }
+    .water-fill.status-alarm   { background: linear-gradient(180deg, #f87171 0%, #dc2626 100%); }
+
+    /* Indicators */
+    .indicator {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      transform: translateY(50%);
+      transition: bottom 0.1s ease-out;
+      z-index: 5;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .indicator-left { left: 0; flex-direction: row-reverse; }
+    .indicator-right { right: 0; flex-direction: row; }
+
+    .arrow-head-left, .arrow-head-right {
+      width: 0;
+      height: 0;
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+    }
+
+    .arrow-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 3px;
+      color: #ffffff;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .indicator-left .arrow-label { margin-right: 2px; }
+    .indicator-right .arrow-label { margin-left: 2px; }
+
+    .theme-hh .arrow-head-right { border-right: 10px solid #ef4444; }
+    .theme-hh .arrow-label      { background-color: #ef4444; }
+
+    .theme-h .arrow-head-right  { border-right: 10px solid #eab308; }
+    .theme-h .arrow-label       { background-color: #ca8a04; }
+
+    .theme-l .arrow-head-right  { border-right: 10px solid #eab308; }
+    .theme-l .arrow-label       { background-color: #ca8a04; }
+
+    .theme-ll .arrow-head-right { border-right: 10px solid #ef4444; }
+    .theme-ll .arrow-label      { background-color: #ef4444; }
+
+    .theme-fill-stop .arrow-head-left { border-left: 10px solid #06b6d4; }
+    .theme-fill-stop .arrow-label     { background-color: #0891b2; }
+
+    .theme-fill-start .arrow-head-left { border-left: 10px solid #22c55e; }
+    .theme-fill-start .arrow-label    { background-color: #15803d; }
+
+    .theme-drain-start .arrow-head-left { border-left: 10px solid #a855f7; }
+    .theme-drain-start .arrow-label     { background-color: #9333ea; }
+
+    .theme-drain-stop .arrow-head-left { border-left: 10px solid #f97316; }
+    .theme-drain-stop .arrow-label    { background-color: #c2410c; }
+
+    /* Digital Readout Card */
+    .readout {
+      text-align: center;
+      padding: 8px 12px;
+      border-radius: 8px;
+      width: 100%;
+      margin-top: 130px;
+      position: relative;
+      z-index: 15;
+    }
+
+    .readout-main {
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+
+    .readout-sub {
+      font-size: 0.8rem;
+      font-weight: 600;
+      opacity: 0.85;
+    }
+
+    .readout.status-normal  { color: #0284c7; background: #e0f2fe; }
+    .readout.status-warning { color: #854d0e; background: #fef9c3; }
+    .readout.status-alarm   { color: #991b1b; background: #fee2e2; }
+
+    /* Inputs & Permissives */
+    .inputs-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .input-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .input-card label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .lbl-blue   { color: #0284c7; }
+    .lbl-red    { color: #ef4444; }
+    .lbl-yellow { color: #ca8a04; }
+    .lbl-green  { color: #15803d; }
+    .lbl-cyan   { color: #0891b2; }
+    .lbl-purple { color: #9333ea; }
+    .lbl-orange { color: #c2410c; }
+
+    .input-card input {
+      width: 65px;
+      padding: 4px 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 2px solid #cbd5e1;
+      border-radius: 6px;
+      outline: none;
+      text-align: center;
+      color: #1e293b;
+    }
+
+    .input-card input:focus { border-color: #0284c7; }
+
+    .permissives-container {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 4px;
+      padding-top: 10px;
+      border-top: 2px dashed #e2e8f0;
+    }
+
+    .perm-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .perm-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .perm-status-circle {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 2px #cbd5e1;
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .perm-status-circle.active {
+      background-color: #22c55e;
+      box-shadow: 0 0 0 2px #16a34a, 0 0 8px rgba(34, 197, 94, 0.7);
+    }
+
+    .perm-status-circle.inactive {
+      background-color: #ef4444;
+      box-shadow: 0 0 0 2px #dc2626, 0 0 8px rgba(239, 68, 68, 0.6);
+    }
+
+    /* Flow Display Box */
+    .flow-badge {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      padding: 8px;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #475569;
+      transition: background-color 0.3s ease, border-color 0.3s ease;
+    }
+
+    .flow-badge.boosted {
+      background: #f3e8ff;
+      border-color: #a855f7;
+    }
+
+    .flow-val {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #0284c7;
+    }
+
+    .flow-badge.boosted .flow-val {
+      color: #9333ea;
+    }
+
+    /* Sliders */
+    .slider-group {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .slider-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      height: 520px;
+      position: relative;
+    }
+
+    .slider-title {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #334155;
+    }
+
+    .vertical-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 480px;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+      transform: rotate(-90deg);
+      transform-origin: center;
+      margin: 230px -220px;
+    }
+
+    .vertical-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #0284c7;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+
+    .watermark-footer {
+      position: fixed;
+      bottom: 12px;
+      left: 16px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #475569;
+      background: rgba(255, 255, 255, 0.9);
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+      z-index: 1000;
+      letter-spacing: 0.3px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="dashboard">
+    
+    <!-- Panel 1: Flow Dynamics & Mode Selection -->
+    <div class="panel">
+      <div class="panel-title">Flow Dynamics</div>
+
+      <!-- Mode Selector -->
+      <div class="mode-selector">
+        <label class="mode-option">
+          <input type="radio" name="operationMode" value="auto" checked>
+          <span>Auto (Batch Switching)</span>
+        </label>
+        <label class="mode-option">
+          <input type="radio" name="operationMode" value="eq1">
+          <span>EQ1 Only</span>
+        </label>
+        <label class="mode-option">
+          <input type="radio" name="operationMode" value="eq2">
+          <span>EQ2 Only</span>
+        </label>
+      </div>
+
+      <div class="inputs-group">
+        <div class="input-card">
+          <label for="inputCapacity" class="lbl-blue">Capacity / Tank (Gal)</label>
+          <input type="number" id="inputCapacity" min="1" max="10000" value="100">
+        </div>
+        <div class="input-card">
+          <label for="inputInfluent" class="lbl-green">Main Influent (GPM)</label>
+          <input type="number" id="inputInfluent" min="0" max="500" value="60">
+        </div>
+        <div class="input-card">
+          <label for="inputEffluent" class="lbl-purple">Main Effluent (GPM)</label>
+          <input type="number" id="inputEffluent" min="0" max="500" value="30">
+        </div>
+        <div class="input-card">
+          <label for="inputMaxEffluent" class="lbl-purple">Max Effluent (GPM)</label>
+          <input type="number" id="inputMaxEffluent" min="0" max="500" value="100">
+        </div>
+      </div>
+
+      <div class="flow-badge">
+        Net Influent Flow
+        <div class="flow-val" id="netInFlowReadout">0.0 GPM</div>
+      </div>
+
+      <div class="flow-badge" id="netOutBadge">
+        Net Effluent Flow <span id="effluentStateLabel">(Main)</span>
+        <div class="flow-val" id="netOutFlowReadout">0.0 GPM</div>
+      </div>
+    </div>
+
+    <!-- Panel 2: Pump Setpoints -->
+    <div class="panel">
+      <div class="panel-title">Pump Setpoints</div>
+      <div class="inputs-group">
+        <div class="input-card">
+          <label for="inputFillStop" class="lbl-cyan">Fill Stop (%)</label>
+          <input type="number" id="inputFillStop" min="0" max="100" value="80">
+        </div>
+        <div class="input-card">
+          <label for="inputFillStart" class="lbl-green">Fill Start (%)</label>
+          <input type="number" id="inputFillStart" min="0" max="100" value="60">
+        </div>
+        <div class="input-card">
+          <label for="inputDrainStart" class="lbl-purple">Drain Start (%)</label>
+          <input type="number" id="inputDrainStart" min="0" max="100" value="40">
+        </div>
+        <div class="input-card">
+          <label for="inputDrainStop" class="lbl-orange">Drain Stop (%)</label>
+          <input type="number" id="inputDrainStop" min="0" max="100" value="20">
+        </div>
+      </div>
+
+      <div class="permissives-container">
+        <div class="perm-row">
+          <span class="perm-label">EQ1 In_V</span>
+          <div id="fillPerm1" class="perm-status-circle inactive"></div>
+        </div>
+        <div class="perm-row">
+          <span class="perm-label">EQ2 In_V</span>
+          <div id="fillPerm2" class="perm-status-circle inactive"></div>
+        </div>
+        <div class="perm-row">
+          <span class="perm-label">EQ1 Out_V</span>
+          <div id="drainPerm1" class="perm-status-circle inactive"></div>
+        </div>
+        <div class="perm-row">
+          <span class="perm-label">EQ2 Out_V</span>
+          <div id="drainPerm2" class="perm-status-circle inactive"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel 3: Central Tank Visualization (EQ1 & EQ2) -->
+    <div class="panel tank-section">
+      
+      <div class="tanks-wrapper">
+
+        <!-- Piping Manifold SVG Overlay -->
+        <svg class="manifold-svg" viewBox="0 0 600 660" preserveAspectRatio="none">
+          <!-- TOP INLET MANIFOLD PIPING -->
+          <path class="pipe-border" d="M 300,0 L 300,28 M 135,28 L 465,28 M 135,28 L 135,75 M 465,28 L 465,75" />
+          <path class="pipe-line"   d="M 300,0 L 300,28 M 135,28 L 465,28 M 135,28 L 135,75 M 465,28 L 465,75" />
+          
+          <!-- Dynamic Animated Water Streams for Inlet Piping -->
+          <path id="streamMainIn" class="stream-line" d="M 300,0 L 300,28" />
+          <path id="streamTopHeader1" class="stream-line" d="M 300,28 L 135,28 L 135,75" />
+          <path id="streamTopHeader2" class="stream-line" d="M 300,28 L 465,28 L 465,75" />
+
+          <!-- BOTTOM OUTLET MANIFOLD PIPING -->
+          <path class="pipe-border" d="M 135,477.5 L 135,522.5 M 465,477.5 L 465,522.5 M 135,522.5 L 465,522.5 M 300,522.5 L 300,582.5" />
+          <path class="pipe-line"   d="M 135,477.5 L 135,522.5 M 465,522.5 L 465,522.5 M 135,522.5 L 465,522.5 M 300,522.5 L 300,582.5" />
+
+          <!-- Dynamic Animated Water Streams for Outlet Piping -->
+          <path id="streamBottomHeader1" class="stream-line" d="M 135,477.5 L 135,522.5 L 300,522.5" />
+          <path id="streamBottomHeader2" class="stream-line" d="M 465,477.5 L 465,522.5 L 300,522.5" />
+          <path id="streamMainOut" class="stream-line" d="M 300,522.5 L 300,582.5" />
+        </svg>
+
+        <!-- TANK 1: EQ1 -->
+        <div class="tank-unit">
+          <div class="tank-container">
+            <div class="tank-title-overlay">EQ1</div>
+
+            <!-- Top Inlet Valve In_V1 -->
+            <div class="valve-container valve-top">
+              <span class="valve-label">In_V1</span>
+              <div class="valve-body"><div class="valve-shape closed" id="inValveShape1"></div></div>
+              <span class="valve-status closed" id="inValveStatus1">CLOSED</span>
+            </div>
+
+            <!-- Water Fill -->
+            <div class="water-fill status-normal" id="waterFill1"></div>
+
+            <!-- Bottom Outlet Valve Out_V1 -->
+            <div class="valve-container valve-bottom">
+              <span class="valve-status closed" id="outValveStatus1">CLOSED</span>
+              <div class="valve-body"><div class="valve-shape closed" id="outValveShape1"></div></div>
+              <span class="valve-label">Out_V1</span>
+            </div>
+
+            <!-- Left Setpoints -->
+            <div class="indicator indicator-left theme-fill-stop" id="indFillStop1"><div class="arrow-head-left"></div><span class="arrow-label">Fill Stop</span></div>
+            <div class="indicator indicator-left theme-fill-start" id="indFillStart1"><div class="arrow-head-left"></div><span class="arrow-label">Fill Start</span></div>
+            <div class="indicator indicator-left theme-drain-start" id="indDrainStart1"><div class="arrow-head-left"></div><span class="arrow-label">Drain Start</span></div>
+            <div class="indicator indicator-left theme-drain-stop" id="indDrainStop1"><div class="arrow-head-left"></div><span class="arrow-label">Drain Stop</span></div>
+
+            <!-- Right Alarms -->
+            <div class="indicator indicator-right theme-hh" id="indHH1"><div class="arrow-head-right"></div><span class="arrow-label">HH</span></div>
+            <div class="indicator indicator-right theme-h" id="indH1"><div class="arrow-head-right"></div><span class="arrow-label">H</span></div>
+            <div class="indicator indicator-right theme-l" id="indL1"><div class="arrow-head-right"></div><span class="arrow-label">L</span></div>
+            <div class="indicator indicator-right theme-ll" id="indLL1"><div class="arrow-head-right"></div><span class="arrow-label">LL</span></div>
+          </div>
+
+          <div class="readout status-normal" id="readoutCard1">
+            <div class="readout-main"><span id="readoutGallons1">50.0</span> Gal</div>
+            <div class="readout-sub"><span id="readoutPercent1">50.0</span>% (EQ1)</div>
+          </div>
+        </div>
+
+        <!-- TANK 2: EQ2 -->
+        <div class="tank-unit">
+          <div class="tank-container">
+            <div class="tank-title-overlay">EQ2</div>
+
+            <!-- Top Inlet Valve In_V2 -->
+            <div class="valve-container valve-top">
+              <span class="valve-label">In_V2</span>
+              <div class="valve-body"><div class="valve-shape closed" id="inValveShape2"></div></div>
+              <span class="valve-status closed" id="inValveStatus2">CLOSED</span>
+            </div>
+
+            <!-- Water Fill -->
+            <div class="water-fill status-normal" id="waterFill2"></div>
+
+            <!-- Bottom Outlet Valve Out_V2 -->
+            <div class="valve-container valve-bottom">
+              <span class="valve-status closed" id="outValveStatus2">CLOSED</span>
+              <div class="valve-body"><div class="valve-shape closed" id="outValveShape2"></div></div>
+              <span class="valve-label">Out_V2</span>
+            </div>
+
+            <!-- Left Setpoints -->
+            <div class="indicator indicator-left theme-fill-stop" id="indFillStop2"><div class="arrow-head-left"></div><span class="arrow-label">Fill Stop</span></div>
+            <div class="indicator indicator-left theme-fill-start" id="indFillStart2"><div class="arrow-head-left"></div><span class="arrow-label">Fill Start</span></div>
+            <div class="indicator indicator-left theme-drain-start" id="indDrainStart2"><div class="arrow-head-left"></div><span class="arrow-label">Drain Start</span></div>
+            <div class="indicator indicator-left theme-drain-stop" id="indDrainStop2"><div class="arrow-head-left"></div><span class="arrow-label">Drain Stop</span></div>
+
+            <!-- Right Alarms -->
+            <div class="indicator indicator-right theme-hh" id="indHH2"><div class="arrow-head-right"></div><span class="arrow-label">HH</span></div>
+            <div class="indicator indicator-right theme-h" id="indH2"><div class="arrow-head-right"></div><span class="arrow-label">H</span></div>
+            <div class="indicator indicator-right theme-l" id="indL2"><div class="arrow-head-right"></div><span class="arrow-label">L</span></div>
+            <div class="indicator indicator-right theme-ll" id="indLL2"><div class="arrow-head-right"></div><span class="arrow-label">LL</span></div>
+          </div>
+
+          <div class="readout status-normal" id="readoutCard2">
+            <div class="readout-main"><span id="readoutGallons2">50.0</span> Gal</div>
+            <div class="readout-sub"><span id="readoutPercent2">50.0</span>% (EQ2)</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Panel 4: Alarm Limits -->
+    <div class="panel">
+      <div class="panel-title">Alarm Limits</div>
+      <div class="inputs-group">
+        <div class="input-card">
+          <label for="inputHH" class="lbl-red">HH Limit (%)</label>
+          <input type="number" id="inputHH" min="0" max="100" value="95">
+        </div>
+        <div class="input-card">
+          <label for="inputH" class="lbl-yellow">H Limit (%)</label>
+          <input type="number" id="inputH" min="0" max="100" value="90">
+        </div>
+        <div class="input-card">
+          <label for="inputL" class="lbl-yellow">L Limit (%)</label>
+          <input type="number" id="inputL" min="0" max="100" value="15">
+        </div>
+        <div class="input-card">
+          <label for="inputLL" class="lbl-red">LL Limit (%)</label>
+          <input type="number" id="inputLL" min="0" max="100" value="5">
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel 5: Manual Override Sliders -->
+    <div class="panel">
+      <div class="panel-title">Manual Override</div>
+      <div class="slider-group">
+        <div class="slider-container">
+          <span class="slider-title">EQ1</span>
+          <input type="range" id="tankSlider1" class="vertical-slider" min="0" max="100" step="0.1" value="50">
+        </div>
+        <div class="slider-container">
+          <span class="slider-title">EQ2</span>
+          <input type="range" id="tankSlider2" class="vertical-slider" min="0" max="100" step="0.1" value="50">
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="watermark-footer">
+    by AW &bull; Aug 12, 2026
+  </div>
+
+  <script>
+    // Inputs & Readouts
+    const inputCapacity = document.getElementById('inputCapacity');
+    const inputInfluent = document.getElementById('inputInfluent');
+    const inputEffluent = document.getElementById('inputEffluent');
+    const inputMaxEffluent = document.getElementById('inputMaxEffluent');
+    const netInFlowReadout = document.getElementById('netInFlowReadout');
+    const netOutFlowReadout = document.getElementById('netOutFlowReadout');
+    const netOutBadge = document.getElementById('netOutBadge');
+    const effluentStateLabel = document.getElementById('effluentStateLabel');
+
+    // Alarm & Control Setpoints
+    const inputHH = document.getElementById('inputHH');
+    const inputH  = document.getElementById('inputH');
+    const inputL  = document.getElementById('inputL');
+    const inputLL = document.getElementById('inputLL');
+
+    const inputFillStop   = document.getElementById('inputFillStop');
+    const inputFillStart  = document.getElementById('inputFillStart');
+    const inputDrainStart = document.getElementById('inputDrainStart');
+    const inputDrainStop  = document.getElementById('inputDrainStop');
+
+    // Tank 1 (EQ1) Elements
+    const slider1 = document.getElementById('tankSlider1');
+    const waterFill1 = document.getElementById('waterFill1');
+    const readoutCard1 = document.getElementById('readoutCard1');
+    const readoutGallons1 = document.getElementById('readoutGallons1');
+    const readoutPercent1 = document.getElementById('readoutPercent1');
+    const fillPermCircle1 = document.getElementById('fillPerm1');
+    const drainPermCircle1 = document.getElementById('drainPerm1');
+    const inValveShape1 = document.getElementById('inValveShape1');
+    const inValveStatus1 = document.getElementById('inValveStatus1');
+    const outValveShape1 = document.getElementById('outValveShape1');
+    const outValveStatus1 = document.getElementById('outValveStatus1');
+
+    // Tank 2 (EQ2) Elements
+    const slider2 = document.getElementById('tankSlider2');
+    const waterFill2 = document.getElementById('waterFill2');
+    const readoutCard2 = document.getElementById('readoutCard2');
+    const readoutGallons2 = document.getElementById('readoutGallons2');
+    const readoutPercent2 = document.getElementById('readoutPercent2');
+    const fillPermCircle2 = document.getElementById('fillPerm2');
+    const drainPermCircle2 = document.getElementById('drainPerm2');
+    const inValveShape2 = document.getElementById('inValveShape2');
+    const inValveStatus2 = document.getElementById('inValveStatus2');
+    const outValveShape2 = document.getElementById('outValveShape2');
+    const outValveStatus2 = document.getElementById('outValveStatus2');
+
+    // SVG Streams
+    const streamMainIn = document.getElementById('streamMainIn');
+    const streamTopHeader1 = document.getElementById('streamTopHeader1');
+    const streamTopHeader2 = document.getElementById('streamTopHeader2');
+    const streamBottomHeader1 = document.getElementById('streamBottomHeader1');
+    const streamBottomHeader2 = document.getElementById('streamBottomHeader2');
+    const streamMainOut = document.getElementById('streamMainOut');
+
+    // System Volume & Permissives State
+    let vol1 = 50.0;
+    let vol2 = 50.0;
+
+    // Latch States
+    let wantsFill1 = false;
+    let wantsDrain1 = false;
+    let wantsFill2 = false;
+    let wantsDrain2 = false;
+
+    // Max Speed / Max Effluent Memory Latch
+    let isMaxEffluentActive = false;
+
+    // Final Permissives
+    let fillPerm1 = false, drainPerm1 = false;
+    let fillPerm2 = false, drainPerm2 = false;
+
+    // Active Filling Target in Batching Mode: 'EQ1' or 'EQ2'
+    let activeFillTank = 'EQ1';
+
+    function clamp(val, min=0, max=100) {
+      return Math.min(max, Math.max(min, val));
+    }
+
+    function evaluateAlarmState(val, hh, h, l, ll) {
+      if (val >= hh || val <= ll) return 'status-alarm';
+      if (val >= h || val <= l)   return 'status-warning';
+      return 'status-normal';
+    }
+
+    function getSelectedMode() {
+      const modeRadios = document.getElementsByName('operationMode');
+      for (let r of modeRadios) {
+        if (r.checked) return r.value;
+      }
+      return 'auto';
+    }
+
+    function updatePermissivesAndValves(pct1, pct2, fStart, fStop, dStart, dStop, valHH) {
+      const mode = getSelectedMode();
+
+      // --- HYSTERESIS STATE MACHINE ---
+      if (pct1 <= fStart) {
+        wantsFill1 = true;
+      } else if (pct1 >= fStop || pct1 >= valHH) {
+        wantsFill1 = false;
+      }
+
+      if (pct1 >= dStart) {
+        wantsDrain1 = true;
+      } else if (pct1 <= dStop) {
+        wantsDrain1 = false;
+      }
+
+      if (pct2 <= fStart) {
+        wantsFill2 = true;
+      } else if (pct2 >= fStop || pct2 >= valHH) {
+        wantsFill2 = false;
+      }
+
+      if (pct2 >= dStart) {
+        wantsDrain2 = true;
+      } else if (pct2 <= dStop) {
+        wantsDrain2 = false;
+      }
+
+      // --- MODE-BASED VALVE ROUTING ---
+      if (mode === 'eq1') {
+        fillPerm1 = wantsFill1;
+        drainPerm1 = wantsDrain1;
+        fillPerm2 = false;
+        drainPerm2 = false;
+
+      } else if (mode === 'eq2') {
+        fillPerm1 = false;
+        drainPerm1 = false;
+        fillPerm2 = wantsFill2;
+        drainPerm2 = wantsDrain2;
+
+      } else {
+        // BATCH SWITCHING CONTROL (Auto)
+        if (activeFillTank === 'EQ1') {
+          if (!wantsFill1 && wantsFill2) {
+            activeFillTank = 'EQ2';
+          }
+        } else if (activeFillTank === 'EQ2') {
+          if (!wantsFill2 && wantsFill1) {
+            activeFillTank = 'EQ1';
+          }
+        }
+
+        if (activeFillTank === 'EQ1') {
+          fillPerm1 = wantsFill1;
+          fillPerm2 = false;
+        } else {
+          fillPerm1 = false;
+          fillPerm2 = wantsFill2;
+        }
+
+        drainPerm1 = wantsDrain1 && !fillPerm1;
+        drainPerm2 = wantsDrain2 && !fillPerm2;
+      }
+
+      // Apply Visual Status
+      fillPermCircle1.className = `perm-status-circle ${fillPerm1 ? 'active' : 'inactive'}`;
+      inValveShape1.className = `valve-shape ${fillPerm1 ? 'open' : 'closed'}`;
+      inValveStatus1.className = `valve-status ${fillPerm1 ? 'open' : 'closed'}`;
+      inValveStatus1.textContent = fillPerm1 ? 'OPEN' : 'CLOSED';
+
+      fillPermCircle2.className = `perm-status-circle ${fillPerm2 ? 'active' : 'inactive'}`;
+      inValveShape2.className = `valve-shape ${fillPerm2 ? 'open' : 'closed'}`;
+      inValveStatus2.className = `valve-status ${fillPerm2 ? 'open' : 'closed'}`;
+      inValveStatus2.textContent = fillPerm2 ? 'OPEN' : 'CLOSED';
+
+      drainPermCircle1.className = `perm-status-circle ${drainPerm1 ? 'active' : 'inactive'}`;
+      outValveShape1.className = `valve-shape ${drainPerm1 ? 'open' : 'closed'}`;
+      outValveStatus1.className = `valve-status ${drainPerm1 ? 'open' : 'closed'}`;
+      outValveStatus1.textContent = drainPerm1 ? 'OPEN' : 'CLOSED';
+
+      drainPermCircle2.className = `perm-status-circle ${drainPerm2 ? 'active' : 'inactive'}`;
+      outValveShape2.className = `valve-shape ${drainPerm2 ? 'open' : 'closed'}`;
+      outValveStatus2.className = `valve-status ${drainPerm2 ? 'open' : 'closed'}`;
+      outValveStatus2.textContent = drainPerm2 ? 'OPEN' : 'CLOSED';
+    }
+
+    function updateIndicatorPositions(tankNum, valHH, valH, valL, valLL, valFSt, valFS, valDS, valDSt) {
+      document.getElementById(`indHH${tankNum}`).style.bottom = valHH + '%';
+      document.getElementById(`indH${tankNum}`).style.bottom  = valH  + '%';
+      document.getElementById(`indL${tankNum}`).style.bottom  = valL  + '%';
+      document.getElementById(`indLL${tankNum}`).style.bottom = valLL + '%';
+
+      document.getElementById(`indFillStop${tankNum}`).style.bottom   = valFSt + '%';
+      document.getElementById(`indFillStart${tankNum}`).style.bottom  = valFS  + '%';
+      document.getElementById(`indDrainStart${tankNum}`).style.bottom = valDS  + '%';
+      document.getElementById(`indDrainStop${tankNum}`).style.bottom  = valDSt + '%';
+    }
+
+    function renderUI() {
+      const capacity = Math.max(1, parseFloat(inputCapacity.value) || 100);
+      const pct1 = clamp((vol1 / capacity) * 100);
+      const pct2 = clamp((vol2 / capacity) * 100);
+
+      // Read Limits
+      let valHH = clamp(parseFloat(inputHH.value) || 0);
+      let valH  = clamp(parseFloat(inputH.value)  || 0);
+      let valL  = clamp(parseFloat(inputL.value)  || 0);
+      let valLL = clamp(parseFloat(inputLL.value) || 0);
+
+      let valFSt = clamp(parseFloat(inputFillStop.value)   || 0);
+      let valFS  = clamp(parseFloat(inputFillStart.value)  || 0);
+      let valDS  = clamp(parseFloat(inputDrainStart.value) || 0);
+      let valDSt = clamp(parseFloat(inputDrainStop.value)  || 0);
+
+      // Water Graphics & Readouts
+      waterFill1.style.height = pct1 + '%';
+      slider1.value = pct1;
+      readoutGallons1.textContent = vol1.toFixed(1);
+      readoutPercent1.textContent = pct1.toFixed(1);
+
+      waterFill2.style.height = pct2 + '%';
+      slider2.value = pct2;
+      readoutGallons2.textContent = vol2.toFixed(1);
+      readoutPercent2.textContent = pct2.toFixed(1);
+
+      // Alarm Classes
+      const status1 = evaluateAlarmState(pct1, valHH, valH, valL, valLL);
+      waterFill1.className = `water-fill ${status1}`;
+      readoutCard1.className = `readout ${status1}`;
+
+      const status2 = evaluateAlarmState(pct2, valHH, valH, valL, valLL);
+      waterFill2.className = `water-fill ${status2}`;
+      readoutCard2.className = `readout ${status2}`;
+
+      // Update Valves & Permissives
+      updatePermissivesAndValves(pct1, pct2, valFS, valFSt, valDS, valDSt, valHH);
+
+      // Indicators Position
+      updateIndicatorPositions(1, valHH, valH, valL, valLL, valFSt, valFS, valDS, valDSt);
+      updateIndicatorPositions(2, valHH, valH, valL, valLL, valFSt, valFS, valDS, valDSt);
+    }
+
+    // Process Simulation Engine (100ms interval)
+    const tickRateMs = 100;
+    setInterval(() => {
+      const capacity = Math.max(1, parseFloat(inputCapacity.value) || 100);
+      const totalInfluent = parseFloat(inputInfluent.value) || 0;
+      
+      const normalEffluent = parseFloat(inputEffluent.value) || 0;
+      const maxEffluent    = parseFloat(inputMaxEffluent.value) || 0;
+      
+      const pct1 = clamp((vol1 / capacity) * 100);
+      const pct2 = clamp((vol2 / capacity) * 100);
+      const fStart = clamp(parseFloat(inputFillStart.value) || 0);
+      const dStop  = clamp(parseFloat(inputDrainStop.value) || 0);
+
+      // --- MAX EFFLUENT / MAX SPEED LATCH MEMORY LOGIC ---
+      // 1. TRIGGER / SET: When both tanks exceed Fill Start, latch Max Speed ON
+      if (pct1 > fStart && pct2 > fStart) {
+        isMaxEffluentActive = true;
+      } 
+      // 2. UNLATCH / RESET: Retain memory UNTIL at least one tank level <= Drain Stop level
+      else if (pct1 <= dStop || pct2 <= dStop) {
+        isMaxEffluentActive = false;
+      }
+
+      // Select target effluent based on latch state memory
+      const targetEffluent = isMaxEffluentActive ? maxEffluent : normalEffluent;
+
+      // Update UI for Effluent Badge State
+      if (isMaxEffluentActive) {
+        netOutBadge.classList.add('boosted');
+        effluentStateLabel.textContent = '(MAX)';
+      } else {
+        netOutBadge.classList.remove('boosted');
+        effluentStateLabel.textContent = '(Main)';
+      }
+
+      // Hydraulic Flow Splitting Logic
+      const openInCount = (fillPerm1 ? 1 : 0) + (fillPerm2 ? 1 : 0);
+      const inFlow1 = fillPerm1 ? (totalInfluent / Math.max(1, openInCount)) : 0;
+      const inFlow2 = fillPerm2 ? (totalInfluent / Math.max(1, openInCount)) : 0;
+
+      const openOutCount = ((drainPerm1 && vol1 > 0) ? 1 : 0) + ((drainPerm2 && vol2 > 0) ? 1 : 0);
+      const outFlow1 = (drainPerm1 && vol1 > 0) ? (targetEffluent / Math.max(1, openOutCount)) : 0;
+      const outFlow2 = (drainPerm2 && vol2 > 0) ? (targetEffluent / Math.max(1, openOutCount)) : 0;
+
+      // Update Volumes
+      const dt = tickRateMs / 1000 / 60; // Minutes per tick
+      vol1 = clamp(vol1 + (inFlow1 - outFlow1) * dt, 0, capacity);
+      vol2 = clamp(vol2 + (inFlow2 - outFlow2) * dt, 0, capacity);
+
+      // Readouts
+      const totalActualIn = inFlow1 + inFlow2;
+      const totalActualOut = outFlow1 + outFlow2;
+      netInFlowReadout.textContent = totalActualIn.toFixed(1) + ' GPM';
+      netOutFlowReadout.textContent = totalActualOut.toFixed(1) + ' GPM';
+
+      // Manifold Piping Animations
+      if (totalActualIn > 0) streamMainIn.classList.add('flowing');
+      else streamMainIn.classList.remove('flowing');
+
+      if (inFlow1 > 0) streamTopHeader1.classList.add('flowing');
+      else streamTopHeader1.classList.remove('flowing');
+
+      if (inFlow2 > 0) streamTopHeader2.classList.add('flowing');
+      else streamTopHeader2.classList.remove('flowing');
+
+      if (outFlow1 > 0) streamBottomHeader1.classList.add('flowing');
+      else streamBottomHeader1.classList.remove('flowing');
+
+      if (outFlow2 > 0) streamBottomHeader2.classList.add('flowing');
+      else streamBottomHeader2.classList.remove('flowing');
+
+      if (totalActualOut > 0) streamMainOut.classList.add('flowing');
+      else streamMainOut.classList.remove('flowing');
+
+      renderUI();
+    }, tickRateMs);
+
+    // Manual Slider Listeners
+    slider1.addEventListener('input', () => {
+      const capacity = Math.max(1, parseFloat(inputCapacity.value) || 100);
+      vol1 = (parseFloat(slider1.value) / 100) * capacity;
+      renderUI();
+    });
+
+    slider2.addEventListener('input', () => {
+      const capacity = Math.max(1, parseFloat(inputCapacity.value) || 100);
+      vol2 = (parseFloat(slider2.value) / 100) * capacity;
+      renderUI();
+    });
+
+    // Re-render when configuration inputs change
+    const inputs = [
+      inputCapacity, inputInfluent, inputEffluent, inputMaxEffluent,
+      inputHH, inputH, inputL, inputLL,
+      inputFillStop, inputFillStart, inputDrainStart, inputDrainStop
+    ];
+    inputs.forEach(input => input.addEventListener('input', renderUI));
+
+    const modeRadios = document.getElementsByName('operationMode');
+    modeRadios.forEach(r => r.addEventListener('change', renderUI));
+
+    // Initial Execution
+    renderUI();
+  </script>
+
+</body>
+</html>
